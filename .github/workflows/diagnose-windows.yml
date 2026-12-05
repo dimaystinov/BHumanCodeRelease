@@ -23,6 +23,10 @@ jobs:
         run: |
           Expand-Archive download/BHuman-SimRobot-Windows-x64-Release.zip -DestinationPath package
           $path = (Resolve-Path package).Path
+          $dumpKey = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\SimRobot.exe'
+          New-Item -Path $dumpKey -Force | Out-Null
+          New-ItemProperty -Path $dumpKey -Name DumpFolder -Value $env:RUNNER_TEMP -PropertyType ExpandString -Force | Out-Null
+          New-ItemProperty -Path $dumpKey -Name DumpType -Value 1 -PropertyType DWord -Force | Out-Null
           $plain = Start-Process -FilePath "$path/SimRobot.exe" -WorkingDirectory $path -PassThru
           Start-Sleep -Seconds 3
           $plain.Refresh()
@@ -34,6 +38,19 @@ jobs:
           $scene = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru -RedirectStandardError "$path/stderr.txt"
           Write-Host "Scene exit code: $($scene.ExitCode)"
           Get-Content "$path/stderr.txt" -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
           Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
             Where-Object { $_.ProviderName -in @('Application Error', 'Windows Error Reporting') } |
             Select-Object -First 10 TimeCreated, ProviderName, Message | Format-List | Out-String | Write-Host
+          $dump = Get-ChildItem "$env:RUNNER_TEMP/SimRobot.exe*.dmp" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($dump) {
+            Write-Host "Crash dump: $($dump.FullName)"
+            $cdb = Get-Item 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue
+            if ($cdb) { & $cdb.FullName -z $dump.FullName -c '!analyze -v; kv; q' }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Windows-crash-dump
+          path: ${{ runner.temp }}/SimRobot.exe*.dmp
+          if-no-files-found: ignore
