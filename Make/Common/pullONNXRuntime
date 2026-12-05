@@ -15,7 +15,34 @@ download_onnxruntime () {
   test -s "$PACKAGE_FILE" || {
     echo "Downloading ONNX runtime"
     echo "from $DOWNLOAD_URL"
-    curl -L -o "$PACKAGE_FILE" -s "$DOWNLOAD_URL" || error_and_exit "Failed to download $DOWNLOAD_URL"
+    if ! curl -fLsS -o "$PACKAGE_FILE" "$DOWNLOAD_URL"; then
+      # The original GitHub release can be unavailable. NuGet carries the same
+      # version of the native runtime for every supported desktop platform.
+      local NUGET_FILE="$WORKING_DIR/onnxruntime-$BH_ONNX_RUNTIME_VERSION.nupkg"
+      local NUGET_URL="https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$BH_ONNX_RUNTIME_VERSION/microsoft.ml.onnxruntime.$BH_ONNX_RUNTIME_VERSION.nupkg"
+      test -s "$NUGET_FILE" || curl -fLsS -o "$NUGET_FILE" "$NUGET_URL" || error_and_exit 1 "Failed to download $NUGET_URL"
+      local ACTUAL_HASH="$(openssl dgst -sha256 "$NUGET_FILE" | awk '{print $NF}')"
+      test "$ACTUAL_HASH" = "d571e63a2329baacb713f441e65ad75284de354db6e1ac435fe4bebbb417986a" || error_and_exit 1 "ONNX Runtime NuGet checksum mismatch"
+      mkdir -p "$ONNX_ACTIVE_LIB_DIR"
+      case "$TARGET" in
+        osx)
+          unzip -p "$NUGET_FILE" runtimes/osx-arm64/native/libonnxruntime.dylib > "$ONNX_ACTIVE_LIB_DIR/libonnxruntime.$BH_ONNX_RUNTIME_VERSION.dylib" || error_and_exit 1 "Failed to extract macOS ONNX Runtime"
+          ;;
+        windows)
+          unzip -p "$NUGET_FILE" runtimes/win-x64/native/onnxruntime.dll > "$ONNX_ACTIVE_LIB_DIR/onnxruntime.dll" || error_and_exit 1 "Failed to extract Windows ONNX Runtime DLL"
+          unzip -p "$NUGET_FILE" runtimes/win-x64/native/onnxruntime.lib > "$ONNX_ACTIVE_LIB_DIR/onnxruntime.lib" || error_and_exit 1 "Failed to extract Windows ONNX Runtime import library"
+          ;;
+        *)
+          local NUGET_ARCH=linux-x64
+          test "$ARCH" = aarch64 && NUGET_ARCH=linux-arm64
+          unzip -p "$NUGET_FILE" "runtimes/$NUGET_ARCH/native/libonnxruntime.so" > "$ONNX_ACTIVE_LIB_DIR/libonnxruntime.so.$BH_ONNX_RUNTIME_VERSION" || error_and_exit 1 "Failed to extract Linux ONNX Runtime"
+          unzip -p "$NUGET_FILE" "runtimes/$NUGET_ARCH/native/libonnxruntime_providers_shared.so" > "$ONNX_ACTIVE_LIB_DIR/libonnxruntime_providers_shared.so" || error_and_exit 1 "Failed to extract ONNX Runtime provider"
+          ln -sf "libonnxruntime.so.$BH_ONNX_RUNTIME_VERSION" "$ONNX_ACTIVE_LIB_DIR/libonnxruntime.so.1"
+          ;;
+      esac
+      echo -n "$BH_ONNX_RUNTIME_VERSION" > "$ONNX_RUNTIME_CURRENTLY_INSTALLED_VERSION_FILE"
+      return
+    fi
   }
 
   echo "Unpacking ONNX runtime"

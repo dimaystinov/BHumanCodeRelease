@@ -1,0 +1,43 @@
+#!/bin/bash
+set -euo pipefail
+
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+APP="$REPO/Build/macOS/SimRobot/Release/SimRobot.app"
+DIST="$REPO/dist/BHuman-SimRobot-macOS-arm64"
+
+test -x "$APP/Contents/MacOS/SimRobot" || { echo "Build SimRobot Release first" >&2; exit 1; }
+mkdir -p "$REPO/dist"
+rm -rf "$DIST"
+mkdir -p "$DIST"
+ditto "$APP" "$DIST/SimRobot.app"
+# Xcode's unsigned build leaves the MuJoCo and controller libraries unusable
+# under macOS library validation. Sign every nested dylib/module, then the app.
+for LIB in "$DIST/SimRobot.app/Contents/lib/"*; do
+  codesign --force --sign - "$LIB"
+done
+codesign --force --deep --sign - "$DIST/SimRobot.app"
+codesign --verify --deep --strict "$DIST/SimRobot.app"
+ditto "$REPO/Config" "$DIST/Config"
+ditto "$REPO/License.md" "$DIST/License.md"
+ditto "$REPO/LicenseNaoDevils.txt" "$DIST/LicenseNaoDevils.txt"
+ditto "$REPO/BUILD_RU.md" "$DIST/BUILD_RU.md"
+
+cat > "$DIST/Run B-Human.command" <<'EOF'
+#!/bin/bash
+set -e
+cd "$(dirname "$0")"
+exec ./SimRobot.app/Contents/MacOS/SimRobot Config/Scenes/K1/RobotFast.ros3
+EOF
+chmod +x "$DIST/Run B-Human.command"
+
+cat > "$DIST/README.txt" <<'EOF'
+B-Human 2026 SimRobot for macOS ARM64
+Double-click Run B-Human.command to launch the K1 fast scene.
+You can open other .ros3 scenes in Config/Scenes from SimRobot.
+The built-in test framework evaluates robot behavior in simulation.
+This package does not train a policy or deploy code to Roki 2.
+This product includes software developed by B-Human (http://www.b-human.de).
+EOF
+
+ditto -c -k --sequesterRsrc --keepParent "$DIST" "$DIST.zip"
+echo "Created $DIST.zip"

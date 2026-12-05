@@ -1,0 +1,45 @@
+name: Native Windows SimRobot
+
+on:
+  push:
+    branches:
+      - codex/native-simrobot-release
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Show build tools
+        shell: pwsh
+        run: |
+          cmake --version
+          & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -property displayName
+      - name: Build native Windows package
+        shell: cmd
+        run: Make\Windows\build-native.cmd
+      - name: Check packaged executable and scene
+        shell: pwsh
+        run: |
+          $package = 'dist/BHuman-SimRobot-Windows-x64-Release'
+          if (-not (Test-Path "$package/SimRobot.exe")) { throw 'SimRobot.exe missing' }
+          if (-not (Test-Path "$package/onnxruntime.dll")) { throw 'ONNX Runtime DLL missing' }
+          if (-not (Test-Path "$package/Config/Scenes/K1/RobotFast.ros3")) { throw 'K1 scene missing' }
+      - name: Check executable starts
+        shell: pwsh
+        run: |
+          $package = 'dist/BHuman-SimRobot-Windows-x64-Release'
+          $packagePath = (Resolve-Path $package).Path
+          $process = Start-Process -FilePath "$packagePath/SimRobot.exe" -WorkingDirectory $packagePath -PassThru
+          Start-Sleep -Seconds 3
+          $process.Refresh()
+          if ($process.HasExited) { throw "SimRobot exited during startup with code $($process.ExitCode)" }
+          Stop-Process -Id $process.Id -Force
+          Write-Host 'SimRobot started and remained open.'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BHuman-SimRobot-Windows-x64-Release
+          path: dist/BHuman-SimRobot-Windows-x64-Release.zip
