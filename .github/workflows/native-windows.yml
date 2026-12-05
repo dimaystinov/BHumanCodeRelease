@@ -36,10 +36,9 @@ jobs:
           Copy-Item "$package/Config/Scenes/K1/RobotFast.ros3" "$package/Config/Scenes/K1/RobotFastSmoke.ros3"
           Copy-Item "$package/Config/Scenes/K1/RobotFast.con" "$package/Config/Scenes/K1/RobotFastSmoke.con"
           Add-Content "$package/Config/Scenes/K1/RobotFastSmoke.con" 'test situation 1 1 not goalTeamA q'
-          Push-Location $package
-          & ./SimRobot.exe -noWindow Config/Scenes/K1/RobotFastSmoke.ros3
-          if ($LASTEXITCODE -ne 0) { throw "SimRobot test failed with exit code $LASTEXITCODE" }
-          Pop-Location
+          $packagePath = (Resolve-Path $package).Path
+          $process = Start-Process -FilePath "$packagePath/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $packagePath -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "SimRobot test failed with exit code $($process.ExitCode)" }
       - uses: actions/upload-artifact@v4
         with:
           name: BHuman-SimRobot-Windows-x64-Release
