@@ -28,6 +28,18 @@ jobs:
           if (-not (Test-Path "$package/SimRobot.exe")) { throw 'SimRobot.exe missing' }
           if (-not (Test-Path "$package/onnxruntime.dll")) { throw 'ONNX Runtime DLL missing' }
           if (-not (Test-Path "$package/Config/Scenes/K1/RobotFast.ros3")) { throw 'K1 scene missing' }
+      - name: Run K1 simulation test
+        shell: pwsh
+        timeout-minutes: 3
+        run: |
+          $package = 'dist/BHuman-SimRobot-Windows-x64-Release'
+          Copy-Item "$package/Config/Scenes/K1/RobotFast.ros3" "$package/Config/Scenes/K1/RobotFastSmoke.ros3"
+          Copy-Item "$package/Config/Scenes/K1/RobotFast.con" "$package/Config/Scenes/K1/RobotFastSmoke.con"
+          Add-Content "$package/Config/Scenes/K1/RobotFastSmoke.con" 'test situation 1 1 not goalTeamA q'
+          Push-Location $package
+          & ./SimRobot.exe -noWindow Config/Scenes/K1/RobotFastSmoke.ros3
+          if ($LASTEXITCODE -ne 0) { throw "SimRobot test failed with exit code $LASTEXITCODE" }
+          Pop-Location
       - uses: actions/upload-artifact@v4
         with:
           name: BHuman-SimRobot-Windows-x64-Release
