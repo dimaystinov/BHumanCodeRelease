@@ -53,6 +53,7 @@ Copy-Item (Join-Path $repo 'BUILD_RU.md') $dist -Force
 @'
 B-Human 2026 SimRobot for Windows x64
 Run SimRobot.exe and open a scene from Config/Scenes.
+3D scenes require a graphics driver with OpenGL 3.3 support.
 The test framework can evaluate robot behavior in simulation.
 This package does not train a policy or deploy code to Roki 2.
 This product includes software developed by B-Human (http://www.b-human.de).
