@@ -62,15 +62,16 @@ jobs:
           Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z' -OutFile $mesaArchive
           if ((Get-FileHash $mesaArchive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1') { throw 'Mesa checksum mismatch' }
           & 'C:\Program Files\7-Zip\7z.exe' x $mesaArchive "-o$env:RUNNER_TEMP/mesa" -y | Out-Null
-          Copy-Item "$env:RUNNER_TEMP/mesa/x64/opengl32.dll" $path
           Copy-Item "$env:RUNNER_TEMP/mesa/x64/libgallium_wgl.dll" $path
-          New-Item "$path/SimRobot.exe.local" -ItemType File -Force | Out-Null
           Copy-Item "$env:RUNNER_TEMP/mesa/x64/opengl32.dll" "$path/opengl32sw.dll"
           $env:QT_OPENGL = 'software'
-          $env:QT_OPENGL_DLL = "$path/opengl32sw.dll"
+          $env:QT_OPENGL_DLL = "opengl32sw.dll"
+          $env:QT_DEBUG_PLUGINS = "1"
+          $env:QT_LOGGING_RULES = "qt.qpa.*=true"
 
-          $software = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru
+          $software = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru -RedirectStandardError "$path/mesa-stderr.txt"
           Write-Host "Software OpenGL scene exit code: $($software.ExitCode)"
+          Get-Content "$path/mesa-stderr.txt" -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 5
           $lastDump = Get-ChildItem "$env:RUNNER_TEMP/SimRobot.exe*.dmp" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
           if ($lastDump -and $cdb) {
