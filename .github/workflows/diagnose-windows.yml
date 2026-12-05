@@ -32,6 +32,15 @@ jobs:
           $plain.Refresh()
           if ($plain.HasExited) { Write-Host "Empty launch exit code: $($plain.ExitCode)" }
           else { Write-Host 'Empty launch stayed alive'; Stop-Process -Id $plain.Id -Force }
+          foreach ($variant in @(@('GUI scene', @('Config/Scenes/K1/RobotFast.ros3')), @('Headless scene', @('-noWindow', 'Config/Scenes/K1/RobotFast.ros3')))) {
+            $name = $variant[0]
+            $args = $variant[1]
+            $running = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList $args -WorkingDirectory $path -PassThru
+            Start-Sleep -Seconds 3
+            $running.Refresh()
+            if ($running.HasExited) { Write-Host "$name exit code: $($running.ExitCode)" }
+            else { Write-Host "$name stayed alive"; Stop-Process -Id $running.Id -Force }
+          }
           Copy-Item "$path/Config/Scenes/K1/RobotFast.ros3" "$path/Config/Scenes/K1/RobotFastSmoke.ros3"
           Copy-Item "$path/Config/Scenes/K1/RobotFast.con" "$path/Config/Scenes/K1/RobotFastSmoke.con"
           Add-Content "$path/Config/Scenes/K1/RobotFastSmoke.con" 'test situation 1 1 not goalTeamA q'
