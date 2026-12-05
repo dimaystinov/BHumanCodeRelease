@@ -20,6 +20,7 @@ jobs:
           path: download
       - name: Run existing Windows binary
         shell: pwsh
+        timeout-minutes: 3
         run: |
           Expand-Archive download/BHuman-SimRobot-Windows-x64-Release.zip -DestinationPath package
           $path = (Resolve-Path package).Path
@@ -57,6 +58,15 @@ jobs:
             $cdb = Get-Item 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue
             if ($cdb) { & $cdb.FullName -z $dump.FullName -c '!analyze -v; kv; q' }
           }
+          $mesaArchive = Join-Path $env:RUNNER_TEMP 'mesa.7z'
+          Invoke-WebRequest 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z' -OutFile $mesaArchive
+          if ((Get-FileHash $mesaArchive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1') { throw 'Mesa checksum mismatch' }
+          & 'C:\Program Files\7-Zip\7z.exe' x $mesaArchive "-o$env:RUNNER_TEMP/mesa" -y | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/mesa/x64/opengl32.dll" $path
+          Copy-Item "$env:RUNNER_TEMP/mesa/x64/libgallium_wgl.dll" $path
+          New-Item "$path/SimRobot.exe.local" -ItemType File -Force | Out-Null
+          $software = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru
+          Write-Host "Software OpenGL scene exit code: $($software.ExitCode)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
