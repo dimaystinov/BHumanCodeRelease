@@ -67,6 +67,13 @@ jobs:
           New-Item "$path/SimRobot.exe.local" -ItemType File -Force | Out-Null
           $software = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru
           Write-Host "Software OpenGL scene exit code: $($software.ExitCode)"
+          Start-Sleep -Seconds 5
+          $lastDump = Get-ChildItem "$env:RUNNER_TEMP/SimRobot.exe*.dmp" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if ($lastDump -and $cdb) {
+            Write-Host "Last dump: $($lastDump.FullName)"
+            & $cdb.FullName -z $lastDump.FullName -c '!analyze -v; lmvm opengl32; lmvm libgallium_wgl; q'
+          }
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
