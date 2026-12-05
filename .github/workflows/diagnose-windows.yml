@@ -1,0 +1,39 @@
+name: Diagnose Windows SimRobot
+
+on:
+  push:
+    branches:
+      - codex/native-simrobot-release
+
+permissions:
+  actions: read
+
+jobs:
+  diagnose:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BHuman-SimRobot-Windows-x64-Release
+          run-id: 47521270291
+          github-token: ${{ github.token }}
+          path: download
+      - name: Run existing Windows binary
+        shell: pwsh
+        run: |
+          Expand-Archive download/BHuman-SimRobot-Windows-x64-Release.zip -DestinationPath package
+          $path = (Resolve-Path package).Path
+          $plain = Start-Process -FilePath "$path/SimRobot.exe" -WorkingDirectory $path -PassThru
+          Start-Sleep -Seconds 3
+          $plain.Refresh()
+          if ($plain.HasExited) { Write-Host "Empty launch exit code: $($plain.ExitCode)" }
+          else { Write-Host 'Empty launch stayed alive'; Stop-Process -Id $plain.Id -Force }
+          Copy-Item "$path/Config/Scenes/K1/RobotFast.ros3" "$path/Config/Scenes/K1/RobotFastSmoke.ros3"
+          Copy-Item "$path/Config/Scenes/K1/RobotFast.con" "$path/Config/Scenes/K1/RobotFastSmoke.con"
+          Add-Content "$path/Config/Scenes/K1/RobotFastSmoke.con" 'test situation 1 1 not goalTeamA q'
+          $scene = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru -RedirectStandardError "$path/stderr.txt"
+          Write-Host "Scene exit code: $($scene.ExitCode)"
+          Get-Content "$path/stderr.txt" -ErrorAction SilentlyContinue
+          Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProviderName -in @('Application Error', 'Windows Error Reporting') } |
+            Select-Object -First 10 TimeCreated, ProviderName, Message | Format-List | Out-String | Write-Host
