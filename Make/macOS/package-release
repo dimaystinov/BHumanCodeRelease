@@ -10,6 +10,13 @@ mkdir -p "$REPO/dist"
 rm -rf "$DIST"
 mkdir -p "$DIST"
 ditto "$APP" "$DIST/SimRobot.app"
+# Xcode's unsigned build leaves the MuJoCo and controller libraries unusable
+# under macOS library validation. Sign every nested dylib/module, then the app.
+for LIB in "$DIST/SimRobot.app/Contents/lib/"*; do
+  codesign --force --sign - "$LIB"
+done
+codesign --force --deep --sign - "$DIST/SimRobot.app"
+codesign --verify --deep --strict "$DIST/SimRobot.app"
 ditto "$REPO/Config" "$DIST/Config"
 ditto "$REPO/License.md" "$DIST/License.md"
 ditto "$REPO/LicenseNaoDevils.txt" "$DIST/LicenseNaoDevils.txt"

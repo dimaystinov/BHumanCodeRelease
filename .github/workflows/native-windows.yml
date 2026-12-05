@@ -20,7 +20,7 @@ jobs:
           & 'C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe' -latest -property displayName
       - name: Build native Windows package
         shell: cmd
-        run: Make\Windows\build-native.cmd -Generator "Visual Studio 17 2022"
+        run: Make\Windows\build-native.cmd
       - name: Check packaged executable and scene
         shell: pwsh
         run: |
