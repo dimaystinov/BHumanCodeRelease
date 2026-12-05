@@ -18,6 +18,9 @@ ONNX Runtime 1.22.0 из NuGet, строит цель `SimRobot` через MSVC
 `dist\BHuman-SimRobot-Windows-x64-Release.zip`. Если установлена Visual Studio
 2022, используйте `Make\Windows\build-native.cmd -Generator "Visual Studio 17 2022"`.
 В готовом архиве запускается `SimRobot.exe`; сцены лежат в `Config\Scenes`.
+Для трёхмерных сцен нужен видеодрайвер с поддержкой OpenGL 3.3. На
+виртуальном Windows Server без такого драйвера окно программы открывается,
+но загрузка 3D-сцены не работает.
 
 ## Работа с поведением
 
