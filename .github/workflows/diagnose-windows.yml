@@ -65,6 +65,10 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP/mesa/x64/opengl32.dll" $path
           Copy-Item "$env:RUNNER_TEMP/mesa/x64/libgallium_wgl.dll" $path
           New-Item "$path/SimRobot.exe.local" -ItemType File -Force | Out-Null
+          Copy-Item "$env:RUNNER_TEMP/mesa/x64/opengl32.dll" "$path/opengl32sw.dll"
+          $env:QT_OPENGL = 'software'
+          $env:QT_OPENGL_DLL = "$path/opengl32sw.dll"
+
           $software = Start-Process -FilePath "$path/SimRobot.exe" -ArgumentList '-noWindow', 'Config/Scenes/K1/RobotFastSmoke.ros3' -WorkingDirectory $path -Wait -PassThru
           Write-Host "Software OpenGL scene exit code: $($software.ExitCode)"
           Start-Sleep -Seconds 5
